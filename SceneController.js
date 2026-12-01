@@ -54,7 +54,6 @@ export default class SceneController {
 	#raycaster = new THREE.Raycaster();
 
 	constructor ( ) {
-		console.log( `SceneController - constructor` );
 		// console.log( leftModel )
 
 		this.#renderer = new THREE.WebGLRenderer({antialias: true});
@@ -106,12 +105,10 @@ export default class SceneController {
 			const setGLBModule = ( UUID, filename ) => {
 				let glbModule;
 				if ( UUID ) {
-					console.log( "UUID PROVIDED" );
 					glbModule = this.#callbacks.getModule( UUID );
 					// console.log(glbModule)
 				}
 				if ( glbModule === undefined ) {
-					console.log( "MODULE DOESNT EXIST" );
 					const gltfImportController = new GLTFImportController( );
 					glbModule = this.#callbacks?.addModule( "GLTFModule", false );
 					gltfImportController.setModule( glbModule );
@@ -250,7 +247,6 @@ export default class SceneController {
 					end: end.toArray( ),
 				}, true );
 
-				console.log( lineModule.line )
 			} );
 			xrInputListener.addButtonCallback( "left", 0, "buttonUp", ( ) => {
 				lineModule.updateLine( {
@@ -262,7 +258,6 @@ export default class SceneController {
 
 				switch ( hitModule?.type ) {
 					case "PrimitiveModule":
-						console.log("primitive hit")
 						this.#selectedPrimitive = hitModule;
 						this.#selectedGLTF = undefined;
 						this.#transformController.setModule( this.#selectedPrimitive );
@@ -276,7 +271,6 @@ export default class SceneController {
 						this.#sceneGraphController.setModule( this.#selectedGLTF );
 						this.#sceneGraphController.setTargetNode( this.#selectedGLTF.nodeUUIDs[ 0 ] );
 						this.#activeController = this.#sceneGraphController;
-						console.log( "gltf hit ")
 						break;
 					default:
 						this.#selectedPrimitive = undefined;
@@ -284,7 +278,6 @@ export default class SceneController {
 						this.#transformController.setModule( this.#selectedPrimitive );
 						this.#sceneGraphController.setModule( this.#selectedGLTF );
 						this.#activeController = undefined;
-						console.log( "no hit" );
 						break;
 				}
 			} );
@@ -420,7 +413,6 @@ export default class SceneController {
 					return 
 				if ( this.#selectedPrimitive !== undefined ) {
 					const color = colorWheel( x, y );
-					console.log( color )
 
 					this.#selectedPrimitive.updateColor( [ ...color, 1 ], true );
 				}
@@ -459,12 +451,9 @@ export default class SceneController {
 		this.#activeController.getRaycaster().setFromXRController( controller );
 		switch ( event.type ) {
 			case "selectstart":
-				console.log( controller );
-				console.log( "selectstart")
 				this.#activeController.pointerDown( null );
 				break;
 			case "selectend":
-				console.log( "selectend")
 				this.#activeController.pointerUp( null );
 				break;
 			case "move":
@@ -541,12 +530,10 @@ export default class SceneController {
 	}
 
 	addObject ( gltfModule ) {
-		console.log( `adding gltf module ${ gltfModule.UUID }`);
 		this.#gltfs.add( gltfModule );
 	}
 	
 	removeObject ( gltfModule ) {
-		console.log( `removing gltf module ${ gltfModule.UUID }`);
 		this.#gltfs.delete( gltfModule );
 	}
 

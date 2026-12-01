@@ -60,15 +60,11 @@ export default class XRInputListener {
 	}
 
 	sessionStart ( ) {
-		console.log('XR started');
-
 		this.#session = this.#xr.getSession( );
 		this.#inputSources = this.#session.inputSources;
-		console.log( this.#inputSources );
 	}
 
 	sessionEnd ( ) {
-		console.log('XR ended');
 	}
 
 	processInputs ( ) {

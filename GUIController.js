@@ -31,8 +31,6 @@ export default class GUIController {
 	}
 
 	constructor ( ) {
-        console.log( `GUIController - constructor` );
-
 		this.#createConnectionFolder( );
 		this.#createInstancesFolder( );
 		this.#folders.instances.folder.hide( );
@@ -72,8 +70,6 @@ export default class GUIController {
 	}
 
 	#updateInstanceList ( instanceList ) {
-        console.log( `GUIController - #updateInstanceList` );
-
 		const folder = this.#folders.instances.folder;
 		const data = this.#folders.instances.data;
 		const gui = this.#folders.instances.gui;
@@ -98,7 +94,6 @@ export default class GUIController {
 	}
 
 	#handleConnect ( ) {
-        console.log( `GUIController - #handleConnect` );
 		const data = this.#folders.connection.data;
 		
 		const gui = this.#folders.connection.gui;
@@ -109,8 +104,6 @@ export default class GUIController {
 	}
 
 	#handleDisconnect ( ) {
-        console.log( `GUIController - #handleDisconnect` );
-
 		const gui = this.#folders.connection.gui;
 		gui.url.show( );
 		gui.port.show( );
@@ -121,8 +114,6 @@ export default class GUIController {
 	}
 
 	#handleInstanceJoin ( ) {
-        console.log( `GUIController - #handleInstanceJoin` );
-
 		const selected = this.#folders.instances.data.select;
 
 		if ( selected ?? false ) {
@@ -131,8 +122,6 @@ export default class GUIController {
 	}
 
 	#handleInstanceCreate ( ) {
-        console.log( `GUIController - #handleInstanceCreate` );
-
 		const newInstance = this.#folders.instances.data.newInstance;
 
 		if ( newInstance != "" ) {
@@ -144,8 +133,6 @@ export default class GUIController {
 	}
 
 	#handleInstanceLeave ( ) {
-        console.log( `GUIController - #handleInstanceLeave` );
-
 		const selected = this.#folders.instances.data.select;
 		if ( selected ?? false ) {
 			events.emit( Events.instanceLeave, { instanceName: selected } );

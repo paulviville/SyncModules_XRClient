@@ -1,7 +1,7 @@
 import ClientManager from "./ClientManager.js";
 import ClientNetwork from "./ClientNetwork.js";
 import GUIController from "./GUIController.js";
-import ViewsRegistry from "./SyncModulesViews/ViewsRegistry.js";
+import ViewsRegistry from "./SyncModulesViews/index.js";
 import SceneController from "./SceneController.js";
 import CameraController from "./SyncModulesViews/Controllers/CameraController.js";
 
@@ -17,7 +17,6 @@ import { XRControllerModelFactory } from './three/webxr/XRControllerModelFactory
 // import { setupWebGLXRFallback } from './three/webxr/WebGLXRFallback.js';
 
 const params = new URLSearchParams(window.location.search);
-console.log(params)
 const windowId = params.get("id");
 
 
@@ -41,9 +40,7 @@ const SCOPES = {
 const clientManager = new ClientManager( );
 
 const sceneController = clientManager.sceneController;
-console.log(sceneController)
 const cameraModule = clientManager.cameraModule;
-console.log(cameraModule)
 
 // const xr = sceneController.renderer.xr;
 // sceneController.onRender = ( time, frame ) => {
@@ -75,5 +72,6 @@ document.body.appendChild( VRButton.createButton( sceneController.renderer ) );
 
 
 // clientManager.connect(`ws://130.79.90.188`, "3000");
-clientManager.connect("wss://icos.univ-reims.fr", "443");
+/// server from the page URL ( ?url=ws://localhost&port=3000 ), the deployed one by default
+clientManager.connect( params.get( "url" ) ?? "wss://icos.univ-reims.fr", params.get( "port" ) ?? "443" );
 
