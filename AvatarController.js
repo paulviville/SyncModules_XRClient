@@ -5,22 +5,17 @@ import GLBImportController from "./SyncModulesViews/Controllers/GLBImportControl
 const { roles } = AvatarModule;
 
 /**
- * Look of each role ( V2 ): a glb in a MeshModule placed under the role part ( the glb root node
- * transform is kept ), none for the head.
+ * Look of each role ( V1 ): a glb in a MeshModule placed under the role part ( the glb root node
+ * transform is kept ).
  * The offset is in the part space: the head part is at the viewer pose, the hands parts at the grip
  * poses ( the controller models are WebXR input profile models, authored in grip space ), the chest
  * part at the head position, turned around the vertical axis only ( back toward +z ).
- *
- * Chest: mixamo upper body ( legs and hands removed, the controllers stand for the hands ), its head
- * and arms posed by AvatarView ( IK ). Turned to face -z, its eyes ( about 1.68 m high, 8 cm in front of the head bone ) at the part origin.
  */
 const GLB_LOOKS = Object.freeze( {
+	head: { url: new URL( "./head.glb", import.meta.url ).href },
 	left: { url: new URL( "./left.glb", import.meta.url ).href },
 	right: { url: new URL( "./right.glb", import.meta.url ).href },
-	chest: {
-		url: new URL( "./YbotUpperHandless.glb", import.meta.url ).href,
-		transform: { translation: [ 0, -1.68, 0.08 ], rotation: [ 0, 1, 0, 0 ] },
-	},
+	chest: { url: new URL( "./chest.glb", import.meta.url ).href, transform: { translation: [ 0, -0.35, 0.1 ] } },
 } );
 
 /**
@@ -142,13 +137,6 @@ export default class AvatarController {
 			const part = addModule( "ObjectModule" );
 			part.setLabel( `avatar ${ role }`, true );
 
-			part.setLock( true, true );
-			parts[ role ] = part.UUID;
-
-			if ( GLB_LOOKS[ role ] === undefined ) {
-				continue;
-			}
-
 			const { url, transform } = GLB_LOOKS[ role ];
 			const look = addModule( MeshModule.type );
 			look.setLabel( `avatar ${ role } look`, true );
@@ -156,7 +144,10 @@ export default class AvatarController {
 				look.updateTransform( transform, true );
 			}
 			part.addChildren( [ look.UUID ], true );
+
+			part.setLock( true, true );
 			look.setLock( true, true );
+			parts[ role ] = part.UUID;
 
 			this.#loadLook( look, url );
 		}
