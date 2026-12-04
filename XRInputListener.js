@@ -23,10 +23,13 @@ export default class XRInputListener {
 		},
 	}
 
+	/// left, right: target ray ( pointing ), leftGrip, rightGrip: grip ( holding, controller models )
 	#moveCallbacks = {
 		head: [ ],
 		left: [ ],
 		right: [ ],
+		leftGrip: [ ],
+		rightGrip: [ ],
 	}
 
 	#axesCallbacks = {
@@ -49,6 +52,8 @@ export default class XRInputListener {
 		left: undefined,
 		right: undefined,
 		head: undefined,
+		leftGrip: undefined,
+		rightGrip: undefined,
 	}
 
 	#eventQueue = [ ];
@@ -148,6 +153,18 @@ export default class XRInputListener {
 			}
 			
 			this.#moveQueue.push( { target: hand } );
+
+			/// gripSpace is undefined for inputs that cannot be held ( gaze, screen )
+			const gripPose = inputSource.gripSpace && frame.getPose( inputSource.gripSpace, ref );
+			if ( !gripPose ) continue;
+
+			const grip = gripPose.transform;
+			this.#transforms[ `${ hand }Grip` ] = {
+				translation: [ grip.position.x, grip.position.y, grip.position.z ],
+				rotation: [ grip.orientation.x, grip.orientation.y, grip.orientation.z, grip.orientation.w ],
+			}
+
+			this.#moveQueue.push( { target: `${ hand }Grip` } );
 		}
 	}
 
@@ -184,7 +201,7 @@ export default class XRInputListener {
 		this.#callbacks[ hand ][ index ].get( event ).push( callback );
 	}
 
-	/// left, right, head
+	/// head, left, right ( target ray ), leftGrip, rightGrip ( grip )
 	addMoveCallback ( target, callback ) {
 		this.#moveCallbacks[ target ].push( callback );
 	}

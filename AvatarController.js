@@ -1,19 +1,21 @@
 import AvatarModule from "./SyncModules/AvatarModule.js";
-import OPrimitiveModule from "./SyncModules/OPrimitiveModule.js";
+import MeshModule from "./SyncModules/MeshModule.js";
+import GLBImportController from "./SyncModulesViews/Controllers/GLBImportController.js";
 
 const { roles } = AvatarModule;
-const { primitiveTypes } = OPrimitiveModule;
 
 /**
- * Look of each role ( V0 ): a primitive placed under the role part.
- * The offset is in the part space: the head and hands parts are at the XR poses ( hands: target ray,
- * pointing toward -z ), the chest part at the head position, turned around the vertical axis only.
+ * Look of each role ( V1 ): a glb in a MeshModule placed under the role part ( the glb root node
+ * transform is kept ).
+ * The offset is in the part space: the head part is at the viewer pose, the hands parts at the grip
+ * poses ( the controller models are WebXR input profile models, authored in grip space ), the chest
+ * part at the head position, turned around the vertical axis only ( back toward +z ).
  */
-const PRIMITIVE_LOOKS = Object.freeze( {
-	head: { primitive: primitiveTypes.Cube, transform: { translation: [ 0, 0, 0.02 ], scale: [ 0.18, 0.22, 0.2 ] } },
-	left: { primitive: primitiveTypes.Cube, transform: { translation: [ 0, 0, 0.04 ], scale: [ 0.04, 0.04, 0.12 ] } },
-	right: { primitive: primitiveTypes.Cube, transform: { translation: [ 0, 0, 0.04 ], scale: [ 0.04, 0.04, 0.12 ] } },
-	chest: { primitive: primitiveTypes.Capsule, transform: { translation: [ 0, -0.45, 0.08 ], scale: [ 0.3, 0.3, 0.15 ] } },
+const GLB_LOOKS = Object.freeze( {
+	head: { url: new URL( "./head.glb", import.meta.url ).href },
+	left: { url: new URL( "./left.glb", import.meta.url ).href },
+	right: { url: new URL( "./right.glb", import.meta.url ).href },
+	chest: { url: new URL( "./chest.glb", import.meta.url ).href, transform: { translation: [ 0, -0.35, 0.1 ] } },
 } );
 
 /**
@@ -27,7 +29,7 @@ const PRIMITIVE_LOOKS = Object.freeze( {
  * Avatar of this XR user: creates it ( or reuses it ), gathers the XR poses of a frame and sends
  * them in one AvatarModule.updatePose.
  *
- * Modules: the avatar, one ObjectModule part per role, one OPrimitiveModule look under each part.
+ * Modules: the avatar, one ObjectModule part per role, one MeshModule look under each part.
  * All owned by this client and locked.
  */
 export default class AvatarController {
@@ -35,6 +37,7 @@ export default class AvatarController {
 	#avatar;
 	#pose = { }; /// role -> pose received this frame
 	#tracked = new Set( ); /// roles sent as tracked
+	#glbImport; /// created with the first look, needs the registry
 
 	/**
 	 * @param {AvatarCallbacks} callbacks
@@ -119,12 +122,12 @@ export default class AvatarController {
 	}
 
 	/**
-	 * Avatar, parts and primitive looks, synced and owned. The color is random per user.
+	 * Avatar, parts and glb looks, synced and owned. The looks are created empty, their glb is sent
+	 * once fetched.
 	 * @returns {AvatarModule}
 	 */
 	#createAvatar ( ) {
 		const addModule = this.#callbacks.addModule;
-		const color = AvatarController.#randomColor( );
 
 		const avatar = addModule( AvatarModule.type );
 		avatar.setLabel( "avatar", true );
@@ -134,17 +137,19 @@ export default class AvatarController {
 			const part = addModule( "ObjectModule" );
 			part.setLabel( `avatar ${ role }`, true );
 
-			const { primitive, transform } = PRIMITIVE_LOOKS[ role ];
-			const look = addModule( OPrimitiveModule.type );
+			const { url, transform } = GLB_LOOKS[ role ];
+			const look = addModule( MeshModule.type );
 			look.setLabel( `avatar ${ role } look`, true );
-			look.setPrimitive( primitive, true );
-			look.setColor( color, true );
-			look.updateTransform( transform, true );
+			if ( transform ) {
+				look.updateTransform( transform, true );
+			}
 			part.addChildren( [ look.UUID ], true );
 
 			part.setLock( true, true );
 			look.setLock( true, true );
 			parts[ role ] = part.UUID;
+
+			this.#loadLook( look, url );
 		}
 
 		avatar.setParts( parts, true );
@@ -153,13 +158,19 @@ export default class AvatarController {
 		return avatar;
 	}
 
-	/** @returns {number[]} rgba, saturated color of random hue */
-	static #randomColor ( ) {
-		const hue = Math.random( );
-		const channel = ( n ) => {
-			const k = ( n + hue * 12 ) % 12;
-			return 0.5 - 0.4 * Math.max( -1, Math.min( k - 3, 9 - k, 1 ) );
-		};
-		return [ channel( 0 ), channel( 8 ), channel( 4 ), 1 ];
+	/**
+	 * Fetches the glb and sends it in the look ( synced ). A failure leaves the look empty.
+	 * @param {MeshModule} look
+	 * @param {string} url
+	 */
+	async #loadLook ( look, url ) {
+		this.#glbImport ??= new GLBImportController( look.registry );
+
+		try {
+			const file = await this.#glbImport.fetchFile( url );
+			await this.#glbImport.importAsMesh( file, { module: look } );
+		} catch ( error ) {
+			console.warn( `AvatarController - ${ look.label }:`, error );
+		}
 	}
 }

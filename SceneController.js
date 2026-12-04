@@ -274,8 +274,10 @@ export default class SceneController {
 			} );
 
 			/// poses of the frame, sent in one command after xrInputListener.process
-			for ( const role of [ "head", "left", "right" ] ) {
-				xrInputListener.addMoveCallback( role, ( transform ) => {
+			/// hands: grip pose ( the controller models are authored in grip space )
+			const avatarTargets = { head: "head", left: "leftGrip", right: "rightGrip" };
+			for ( const [ role, target ] of Object.entries( avatarTargets ) ) {
+				xrInputListener.addMoveCallback( target, ( transform ) => {
 					this.#avatarController.setPose( role, transform );
 				} );
 			}
