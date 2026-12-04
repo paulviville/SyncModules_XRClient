@@ -7,7 +7,7 @@ import SceneGraphController from './SyncModulesViews/Controllers/SceneGraphContr
 
 import { XRControllerModelFactory } from './three/webxr/XRControllerModelFactory.js';
 import XRInputListener from './XRInputListener.js';
-import GLTFImportController from './SyncModulesViews/Controllers/GLTFImportController.js';
+import AvatarController from './AvatarController.js';
 
 
 
@@ -43,6 +43,7 @@ export default class SceneController {
 	#controls;
 
 	#callbacks;
+	#avatarController; /// this user's avatar, created with the callbacks
 	#primtives = new Set( );
 	#gltfs = new Set( );
 
@@ -96,44 +97,8 @@ export default class SceneController {
 			const url = new URL(window.location);
 			const windowId = parseInt( params.get("id") );
 
-			// let windowUUID = params.get("UUID");
-			let headUUID = params.get("headUUID");
-			let leftUUID = params.get("leftUUID");
-			let rightUUID = params.get("rightUUID");
-			let chestUUID = params.get("chestUUID");
-
-			const setGLBModule = ( UUID, filename ) => {
-				let glbModule;
-				if ( UUID ) {
-					glbModule = this.#callbacks.getModule( UUID );
-					// console.log(glbModule)
-				}
-				if ( glbModule === undefined ) {
-					const gltfImportController = new GLTFImportController( );
-					glbModule = this.#callbacks?.addModule( "GLTFModule", false );
-					gltfImportController.setModule( glbModule );
-					gltfImportController.loadFile( filename );
-				} else {
-					const view = this.#callbacks.getView( glbModule );
-					view.visible = false;
-				}
-				return glbModule;
-			}
-
-			const headModule = setGLBModule( headUUID, "./head.glb" );
-			const chestModule = setGLBModule( chestUUID, "./chest.glb" );
-			const rightModule = setGLBModule( rightUUID, "./right.glb" );
-			const leftModule = setGLBModule( leftUUID, "./left.glb" );
-
-			headModule.setLock( true, true );
-			chestModule.setLock( true, true );
-			rightModule.setLock( true, true );
-			leftModule.setLock( true, true );
-
-			url.searchParams.set( "headUUID", headModule.UUID );
-			url.searchParams.set( "chestUUID", chestModule.UUID );
-			url.searchParams.set( "rightUUID", rightModule.UUID );
-			url.searchParams.set( "leftUUID", leftModule.UUID );
+			const avatar = this.#avatarController.setup( params.get( "avatarUUID" ) );
+			url.searchParams.set( "avatarUUID", avatar.UUID );
 			history.replaceState({}, "", url);
 
 
@@ -308,105 +273,12 @@ export default class SceneController {
 				this.#transformEvents( this.#controller1, { type: "move"} );
 			} );
 
-			let initRot;
-			xrInputListener.addMoveCallback( "left", ( transform ) => {
-				const nodes = leftModule.nodes;
-				if ( !nodes.length )
-					return;
-
-				const rootUUID = leftModule.nodes.at( -1 ).UUID;
-
-				if ( initRot === undefined ) {
-					initRot = new THREE.Quaternion( ).fromArray( leftModule.nodeTransform( rootUUID ).rotation );
-				}
-				const rot = new THREE.Quaternion( ).fromArray( transform.rotation );
-				rot.multiply( initRot );
-				leftModule.updateNodes( [ {
-					UUID: rootUUID,
-					transform: {
-						translation: transform.translation,
-						rotation: rot.toArray( ),
-					},
-				} ], true );
-			} );
-
-			xrInputListener.addMoveCallback( "right", ( transform ) => {
-				const nodes = rightModule.nodes;
-				if ( !nodes.length )
-					return;
-
-				const rootUUID = rightModule.nodes.at( -1 ).UUID;
-
-				if ( initRot === undefined ) {
-					initRot = new THREE.Quaternion( ).fromArray( rightModule.nodeTransform( rootUUID ).rotation );
-				}
-				const rot = new THREE.Quaternion( ).fromArray( transform.rotation );
-				rot.multiply( initRot );
-
-				rightModule.updateNodes( [ {
-					UUID: rootUUID,
-					transform: {
-						translation: transform.translation,
-						rotation: rot.toArray( ),
-					},
-				} ], true );
-			} );
-
-			let headInitRot;
-			xrInputListener.addMoveCallback( "head", ( transform ) => {
-				const nodes = headModule.nodes;
-				if ( !nodes.length )
-					return;
-
-				const rootUUID = headModule.nodes.at( 0 ).UUID;
-
-				if ( headInitRot === undefined ) 
-					headInitRot = new THREE.Quaternion( ).fromArray( headModule.nodeTransform( rootUUID ).rotation );
-				const rot = new THREE.Quaternion( ).fromArray( transform.rotation );
-				rot.multiply( headInitRot );
-
-				headModule.updateNodes( [ {
-					UUID: rootUUID,
-					transform: {
-						translation: transform.translation,
-						rotation: rot.toArray( ),
-					},
-				} ], true );
-
-				if ( !chestModule.nodes.length )
-					return;
-
-				const chestRootUUID = chestModule.nodes.at( 0 ).UUID;
-
-				// if ( headInitRot === undefined ) 
-					// headInitRot = new THREE.Quaternion( ).fromArray( chestModule.nodeTransform( rootUUID ).rotation );
-				const chestRot = new THREE.Quaternion( ).fromArray( transform.rotation );
-				// rot.multiply( headInitRot );
-
-				const chestTranslation = [ ...transform.translation ];
-				chestTranslation[ 2 ] += 0.1
-				chestTranslation[ 1 ] -= 0.35
-				// chestTranslation[ 2 ] -= 0.35
-
-				const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(chestRot);
-				forward.y = 0;
-				forward.normalize();
-				const yawOnly = new THREE.Quaternion().setFromAxisAngle(
-					new THREE.Vector3(0, 1, 0),
-					Math.atan2(forward.x, forward.z) + Math.PI
-				);
-
-				const euler = new THREE.Euler( ).setFromQuaternion( new THREE.Quaternion( ...transform.rotation ), "XYZ" );
-				const chestRotation = ( new THREE.Quaternion( ).setFromAxisAngle( new THREE.Vector3(0,1, 0), euler.z ) );
-				chestModule.updateNodes( [ {
-					UUID: chestRootUUID,
-					transform: {
-						translation: chestTranslation,
-						rotation: yawOnly.toArray( ),
-					},
-				} ], true );
-
-			} );
+			/// poses of the frame, sent in one command after xrInputListener.process
+			for ( const role of [ "head", "left", "right" ] ) {
+				xrInputListener.addMoveCallback( role, ( transform ) => {
+					this.#avatarController.setPose( role, transform );
+				} );
+			}
 
 			xrInputListener.addAxesCallback( "left", ( x, y ) => {
 				if ( x == 0 && y == -0 )
@@ -430,12 +302,14 @@ export default class SceneController {
 			this.onRender = ( time, frame ) => {
 				if( xr.isPresenting ) {
 					xrInputListener.process( frame );
+					this.#avatarController.flush( );
 				}
 			}
 		});
 
 		this.#renderer.xr.addEventListener('sessionend', ( ) => {
 			xrInputListener.sessionEnd( );
+			this.#avatarController.untrack( );
 		});
 
 		window.onresize = this.#onWindowResize.bind( this );
@@ -443,6 +317,7 @@ export default class SceneController {
 
 	setCallbacks ( callbacks ) {
 		this.#callbacks = callbacks;
+		this.#avatarController = new AvatarController( callbacks );
 	}
 
 	#transformEvents ( controller, event ) {
