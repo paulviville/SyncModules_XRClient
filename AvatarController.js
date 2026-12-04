@@ -11,14 +11,14 @@ const { roles } = AvatarModule;
  * poses ( the controller models are WebXR input profile models, authored in grip space ), the chest
  * part at the head position, turned around the vertical axis only ( back toward +z ).
  *
- * Chest: mixamo upper body ( legs removed, hands closed on the controllers ), its head and arms
- * posed by AvatarView ( IK ). Turned to face -z, its eyes ( about 1.68 m high, 8 cm in front of the head bone ) at the part origin.
+ * Chest: mixamo upper body ( legs and fingers removed, the palms against the controllers ), its head
+ * and arms posed by AvatarView ( IK ). Turned to face -z, its eyes ( about 1.68 m high, 8 cm in front of the head bone ) at the part origin.
  */
 const GLB_LOOKS = Object.freeze( {
 	left: { url: new URL( "./left.glb", import.meta.url ).href },
 	right: { url: new URL( "./right.glb", import.meta.url ).href },
 	chest: {
-		url: new URL( "./YbotHolding.glb", import.meta.url ).href,
+		url: new URL( "./YbotUpperFingerless.glb", import.meta.url ).href,
 		transform: { translation: [ 0, -1.68, 0.08 ], rotation: [ 0, 1, 0, 0 ] },
 	},
 } );
