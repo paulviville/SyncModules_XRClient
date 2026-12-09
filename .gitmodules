@@ -4,3 +4,7 @@
 [submodule "SyncModulesViews"]
 	path = SyncModulesViews
 	url = git@github.com:paulviville/SyncModulesViews.git
+[submodule "SyncModulesApp"]
+	path = SyncModulesApp
+	url = git@github.com:paulviville/SyncModulesApp.git
+	branch = refactor

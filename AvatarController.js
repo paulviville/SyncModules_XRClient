@@ -19,7 +19,7 @@ const GLB_LOOKS = Object.freeze( {
 } );
 
 /**
- * @typedef {Object} AvatarCallbacks - SceneController callbacks used here
+ * @typedef {Object} AvatarCallbacks - session and stage access used here
  * @property {( type: string, visible?: boolean, own?: boolean ) => Object} addModule - synced, owned by default
  * @property {( moduleUUID: string ) => Object|undefined} getModule
  * @property {( module: Object ) => Object|undefined} getView
