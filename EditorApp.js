@@ -1,26 +1,12 @@
-import { Color, Vector3 } from './three/three.module.js';
+import { Vector3 } from './three/three.module.js';
 import App from "./SyncModulesApp/App.js";
 import ToolSet from "./SyncModulesApp/ToolSet.js";
 import AvatarController from "./AvatarController.js";
+import RadialMenuController from "./RadialMenu/RadialMenuController.js";
+import { createColorMenu, createPrimitiveMenu } from "./EditorMenus.js";
 
 /// modules the editor can select
 const PICKABLE = [ "PrimitiveModule", "GLTFModule" ];
-
-/**
- * Color of a joystick position: angle -> hue, distance -> saturation.
- * @param {number} x - -1..1
- * @param {number} y - -1..1
- * @returns {number[]} rgb
- */
-function colorWheel ( x, y ) {
-	const angle = Math.atan2( -y, x );
-
-	const hue = ( ( angle / ( Math.PI * 2 ) ) + 1 ) % 1;
-	const saturation = Math.min( 1, Math.sqrt( x * x + y * y ) );
-	const lightness = 0.5;
-
-	return new Color( ).setHSL( hue, saturation, lightness ).toArray( );
-}
 
 /**
  * @typedef {import( "./SyncModulesApp/App.js" ).AppContext & {
@@ -35,13 +21,15 @@ function colorWheel ( x, y ) {
  * moves glTF nodes. In XR, this user's avatar follows the headset and controllers.
  *
  * Actions: select ( with a ray ), aim ( laser, with a ray ), spawn, delete, duplicate, cycleMode,
- * cyclePrimitive. Axis: color. Poses: head, leftGrip, rightGrip. Pointers drive the gizmos.
+ * cyclePrimitive. Poses: head, leftGrip, rightGrip. Pointers drive the gizmos.
+ * Radial menus: colorMenu, primitiveMenu ( actions colorMenuShow, colorMenuHide, axis colorMenu… ).
  */
 export default class EditorApp extends App {
 	#tools;
 	#cameraModule;
 	#avatarController;
 	#laser; /// LineModule, XR only
+	#nextPrimitive = { color: undefined, type: undefined }; /// last choices in the menus, for the next spawn
 
 	/** @param {EditorContext} context */
 	constructor ( context ) {
@@ -81,7 +69,9 @@ export default class EditorApp extends App {
 		this.track( input.onAction( "duplicate", ( ) => this.#duplicate( ) ) );
 		this.track( input.onAction( "cycleMode", ( ) => this.#tools.cycleMode( ) ) );
 		this.track( input.onAction( "cyclePrimitive", ( ) => this.#cyclePrimitive( ) ) );
-		this.track( input.onAxis( "color", ( x, y ) => this.#color( x, y ) ) );
+
+		this.#addMenu( createColorMenu( ), "colorMenu", "left", ( color ) => this.#setColor( color ) );
+		this.#addMenu( createPrimitiveMenu( ), "primitiveMenu", "right", ( type ) => this.#setPrimitive( type ) );
 
 		/// hands: grip pose ( the controller models are authored in grip space )
 		const avatarTargets = { head: "head", left: "leftGrip", right: "rightGrip" };
@@ -160,7 +150,23 @@ export default class EditorApp extends App {
 	}
 
 	/**
+	 * Radial menu on a joystick, until dispose.
+	 * @param {import( "./RadialMenu/RadialMenu.js" ).default} menu
+	 * @param {string} name - its bindings: actions nameShow and nameHide, axis name
+	 * @param {"left"|"right"} hand
+	 * @param {( value: * ) => void} onChange - with the value of the highlighted option
+	 */
+	#addMenu ( menu, name, hand, onChange ) {
+		const { stage, input } = this;
+		const bindings = { show: `${ name }Show`, hide: `${ name }Hide`, axis: name, hand };
+		const controller = new RadialMenuController( menu, stage, input, bindings );
+		menu.addEventListener( "change", ( { option } ) => onChange( option.value ) );
+		this.track( ( ) => controller.dispose( ) );
+	}
+
+	/**
 	 * New primitive at the source position ( XR ), 2 m in front of the camera otherwise.
+	 * With the last color and type chosen in the menus.
 	 * @param {import( "./SyncModulesApp/InputRouter.js" ).ActionEvent} event
 	 */
 	#spawn ( event ) {
@@ -170,6 +176,15 @@ export default class EditorApp extends App {
 
 		const primitive = this.session.addModule( "PrimitiveModule", true, false );
 		primitive.updateTransform( { translation, scale: [ 0.1, 0.1, 0.1 ] }, true );
+
+		const { color, type } = this.#nextPrimitive;
+		if ( type !== undefined ) {
+			primitive.updatePrimitive( type, true );
+		}
+		if ( color !== undefined ) {
+			primitive.updateColor( color, true );
+		}
+
 		this.#tools.select( primitive );
 	}
 
@@ -212,16 +227,21 @@ export default class EditorApp extends App {
 	}
 
 	/**
-	 * @param {number} x
-	 * @param {number} y
+	 * Color of the selected primitive and of the next ones.
+	 * @param {number[]} color - rgba, 0 to 1
 	 */
-	#color ( x, y ) {
-		const primitive = this.#selectedPrimitive( );
-		if ( primitive === undefined || ( x == 0 && y == 0 ) ) {
-			return;
-		}
+	#setColor ( color ) {
+		this.#nextPrimitive.color = color;
+		this.#selectedPrimitive( )?.updateColor( color, true );
+	}
 
-		primitive.updateColor( [ ...colorWheel( x, y ), 1 ], true );
+	/**
+	 * Type of the selected primitive and of the next ones.
+	 * @param {string} type - one of PrimitiveModule primitiveTypes
+	 */
+	#setPrimitive ( type ) {
+		this.#nextPrimitive.type = type;
+		this.#selectedPrimitive( )?.updatePrimitive( type, true );
 	}
 
 	/** @returns {import( "./SyncModules/PrimitiveModule.js" ).default|undefined} */

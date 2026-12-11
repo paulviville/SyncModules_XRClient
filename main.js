@@ -21,9 +21,12 @@ const XR_BINDINGS = {
 		delete: { hand: "left", index: 4, event: "buttonDown" },
 		duplicate: { hand: "left", index: 5, event: "buttonDown" },
 		cycleMode: { hand: "right", index: 1, event: "buttonUp" },
-		cyclePrimitive: { hand: "right", index: 4, event: "buttonDown" },
+		colorMenuShow: { hand: "left", index: 3, event: "touchStart" },
+		colorMenuHide: { hand: "left", index: 3, event: "touchEnd" },
+		primitiveMenuShow: { hand: "right", index: 3, event: "touchStart" },
+		primitiveMenuHide: { hand: "right", index: 3, event: "touchEnd" },
 	},
-	axes: { color: "left" },
+	axes: { colorMenu: "left", primitiveMenu: "right" },
 	pointers: { right: 0 },
 };
 
