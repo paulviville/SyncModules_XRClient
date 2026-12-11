@@ -1,143 +1,219 @@
-import { GUI } from './three/libs/lil-gui.module.min.js';
+import GUI from './three/libs/lil-gui.module.min.js';
 
+import GUIRegistry from './SyncModulesTUI/index.js';
+import { ModuleTypes, uuid } from './SyncModules/index.js';
+import GLBImportController from './SyncModulesViews/Controllers/GLBImportController.js';
+
+const sidebar = document.getElementById('sidebar');
+
+/**
+ * @typedef {Object} InstanceActions
+ * @property {( instanceUUID: string ) => void} join
+ * @property {( ) => void} leave
+ * @property {( ) => void} add - creates a new instance
+ * @property {( instanceUUID: string ) => void} remove
+ * @property {( instanceUUID: string ) => void} clear
+ */
+
+/**
+ * Sidebar of the page, outside of XR: connection, instances, module creation and one folder per
+ * module ( GUIRegistry ). Copy of the TUI client one, with the modules folder removable.
+ */
 export default class GUIController {
-	#gui = new GUI ( );
+	#gui = new GUI( {
+		container: sidebar,
+		autoPlace: false,
+	} );
 
-	#folders = {
-		connection: {
-			folder: this.#gui.addFolder( "Connection" ),
-			gui: { },
-			data: {
-				url: "ws://localhost",
-				port: 8080,
-				connect: ( ) => this.#handleConnect( ),
-				disconnect: ( ) => this.#handleDisconnect( ),
-			},
+	#moduleRegistry;
+	#guiRegistry;
+	#panels = {
+
+	}
+	#connection = {
+		folder: undefined,
+		controllers: {
+
 		},
-		instances: {
-			folder: this.#gui.addFolder( "Instances" ),
-			subfolders: { },
-			gui: { },
-			data: {
-				newInstance: "",
-				selectedName: "",
-				select: null,
-				instances: {},
-				create: ( ) => this.#handleInstanceCreate( ),
-				join: ( ) => this.#handleInstanceJoin( ),
-				leave: ( ) => this.#handleInstanceLeave( ),
-			},
+		url: "wss://icos.univ-reims.fr",
+		port: "443",
+		connect: ( ) => { this.#handleConnection( ) },
+		disconnect: ( ) => { this.#handleDisconnection( ) },
+	}
+	#networkCallbacks = { };
+
+	#instance = {
+		folder: undefined,
+		controllers: {
+
 		},
+		joined: "none",
+		selected: "",
+		join: ( ) => { this.#instanceActions.join?.( this.#instance.selected ) },
+		leave: ( ) => { this.#instanceActions.leave?.( ) },
+		new: ( ) => { this.#instanceActions.add?.( ) },
+		remove: ( ) => { this.#instanceActions.remove?.( this.#instance.selected ) },
+		clear: ( ) => { this.#instanceActions.clear?.( this.#instance.selected ) },
+	}
+	/** @type {Partial<InstanceActions>} */
+	#instanceActions = { };
+
+	/**
+	 * @param {Object} [server] - shown in the connection panel, the deployed one by default
+	 * @param {string} [server.url]
+	 * @param {string} [server.port]
+	 */
+	constructor ( { url, port } = { } ) {
+		this.#connection.url = url ?? this.#connection.url;
+		this.#connection.port = port ?? this.#connection.port;
+
+		this.#addConnectionPanel( );
+		this.#addInstancePanel( );
 	}
 
-	constructor ( ) {
-		this.#createConnectionFolder( );
-		this.#createInstancesFolder( );
-		this.#folders.instances.folder.hide( );
+	#addConnectionPanel ( ) {
+		this.#connection.folder = this.#gui.addFolder( "Connection Controls");
+		this.#connection.folder.add( this.#connection, "url" );
+		this.#connection.folder.add( this.#connection, "port" );
+		const connectController = this.#connection.folder.add( this.#connection, "connect" );
+		const disconnectController = this.#connection.folder.add( this.#connection, "disconnect" );
+		connectController.listen( );
+		disconnectController.listen( );
+		this.#connection.controllers.connect = connectController;
+		this.#connection.controllers.disconnect = disconnectController;
 	}
 
+	#addInstancePanel ( ) {
+		const folder = this.#gui.addFolder( "Instances" );
+		this.#instance.folder = folder;
 
-
-	#createConnectionFolder ( ) {
-		const folder = this.#folders.connection.folder;
-		const gui = this.#folders.connection.gui;
-		const data = this.#folders.connection.data;
-
-		gui.url = folder.add( data, "url" );
-		gui.port = folder.add( data, "port" );
-		gui.connect = folder.add( data, "connect" );
-		gui.disconnect = folder.add( data, "disconnect" );
-
-		gui.disconnect.hide( );
+		const controllers = this.#instance.controllers;
+		controllers.joined = folder.add( this.#instance, "joined" ).disable( );
+		controllers.selected = folder.add( this.#instance, "selected", [ ] ).name( "instance" );
+		controllers.join = folder.add( this.#instance, "join" );
+		controllers.leave = folder.add( this.#instance, "leave" );
+		controllers.new = folder.add( this.#instance, "new" ).name( "new instance" );
+		controllers.remove = folder.add( this.#instance, "remove" ).name( "remove instance" );
+		controllers.clear = folder.add( this.#instance, "clear" ).name( "clear instance" );
 	}
 
-	#createInstancesFolder ( ) {
-		const folder = this.#folders.instances.folder;
-		const gui = this.#folders.instances.gui;
-		const data = this.#folders.instances.data;
+	#addModulesPanel ( ) {
 
-		const subfolder = folder.addFolder( "create instance" );
-		subfolder.close( );
-		this.#folders.instances.subfolders.create = subfolder;
-		gui.newInstance = subfolder.add( data, "newInstance" );
-		gui.create = subfolder.add( data, "create" );
-		gui.selectedName = folder.add( data, "selectedName" ).listen().disable();
-		gui.join = folder.add( data, "join" );
-		gui.leave = folder.add( data, "leave" );
-
-		gui.leave.hide( );
-		gui.selectedName.hide( );
 	}
 
-	#updateInstanceList ( instanceList ) {
-		const folder = this.#folders.instances.folder;
-		const data = this.#folders.instances.data;
-		const gui = this.#folders.instances.gui;
+	#addModulesControlPanel ( ) {
+		this.#panels.modulesControls = this.#gui.addFolder( "Modules Controls");
 
-		if ( gui.instanceList ) {
-			gui.instanceList.destroy( );
+		const moduleTypesOptions = ModuleTypes.list;
+		const selectedType = { type: moduleTypesOptions[ 0 ] }
+		this.#panels.modulesControls.add( selectedType, "type", moduleTypesOptions );
+		this.#panels.modulesControls.add( { addModule: ( ) => {
+			this.#moduleRegistry.addModule( selectedType.type, uuid( ), true );
+		} }, "addModule" );
+
+		const glbImport = {
+			mode: "split",
+			importGLB: ( ) => this.#importGLB( glbImport.mode ),
+		};
+		this.#panels.modulesControls.add( glbImport, "mode", [ "split", "one mesh" ] ).name( "glb mode" );
+		this.#panels.modulesControls.add( glbImport, "importGLB" ).name( "import glb" );
+	}
+
+	/**
+	 * Imports a glb chosen by the user at the root ( synced ).
+	 * @param {"split"|"one mesh"} mode - one module per visible node, or the whole file in one MeshModule
+	 */
+	async #importGLB ( mode ) {
+		const controller = new GLBImportController( this.#moduleRegistry );
+		const file = await controller.pickFile( );
+		if ( file === undefined ) {
+			return;
 		}
 
-		data.instances = { };
-		for( const instance of instanceList ) {
-			data.instances[ instance.name ] = instance.name;
-		}
-
-		gui.instanceList = folder.add( data, "select", data.instances );
-		gui.instanceList.onChange ( ( value ) => {
-			data.select = value;
-		});
-
-		if ( data.selectedName != "" ) {
-			gui.instanceList.hide( );
-		}
-	}
-
-	#handleConnect ( ) {
-		const data = this.#folders.connection.data;
-		
-		const gui = this.#folders.connection.gui;
-		gui.url.hide( );
-		gui.port.hide( );
-		gui.connect.hide( );
-		gui.disconnect.show( );
-	}
-
-	#handleDisconnect ( ) {
-		const gui = this.#folders.connection.gui;
-		gui.url.show( );
-		gui.port.show( );
-		gui.connect.show( );
-		gui.disconnect.hide( );
-
-		this.#folders.instances.folder.hide( );
-	}
-
-	#handleInstanceJoin ( ) {
-		const selected = this.#folders.instances.data.select;
-
-		if ( selected ?? false ) {
-			events.emit( Events.instanceJoin, { instanceName: selected } );
+		if ( mode == "split" ) {
+			await controller.importSplit( file );
+		} else {
+			await controller.importAsMesh( file );
 		}
 	}
 
-	#handleInstanceCreate ( ) {
-		const newInstance = this.#folders.instances.data.newInstance;
-
-		if ( newInstance != "" ) {
-			events.emit( Events.instanceNew, { instanceName: newInstance } );
-
-			this.#folders.instances.data.newInstance = "";
-		}
-		
+	get gui ( ) {
+		return this.#gui;
 	}
 
-	#handleInstanceLeave ( ) {
-		const selected = this.#folders.instances.data.select;
-		if ( selected ?? false ) {
-			events.emit( Events.instanceLeave, { instanceName: selected } );
+	set modulesRegistry ( modulesRegistry ) {
+		this.#moduleRegistry = modulesRegistry;
+
+		this.#addModulesControlPanel( );
+
+		this.setModulesShown( true );
+	}
+
+	/**
+	 * Creates or removes the folders of the modules. Removed in XR: redrawing them on each pose of
+	 * the avatar would cost frames, for a page that is not visible.
+	 * @param {boolean} shown
+	 */
+	setModulesShown ( shown ) {
+		if ( shown ) {
+			this.#guiRegistry ??= new GUIRegistry( this.#moduleRegistry, this.gui );
+		} else {
+			this.#guiRegistry?.delete( );
+			this.#guiRegistry = undefined;
 		}
+	}
 
+	/**
+	 * @param {( url: string, port: string ) => void} connectFn
+	 * @param {( ) => void} disconnectFn
+	 */
+	setNetworkCallbacks ( connectFn, disconnectFn ) {
+		this.#networkCallbacks.connect = connectFn;
+		this.#networkCallbacks.disconnect = disconnectFn;
+	}
 
+	/** @param {Partial<InstanceActions>} actions */
+	setInstanceCallbacks ( actions ) {
+		this.#instanceActions = actions;
+	}
+
+	/**
+	 * Updates the instance choices, keeping the selection when it still exists.
+	 * @param {string[]} instancesList
+	 */
+	setInstancesList ( instancesList ) {
+		const { selected } = this.#instance;
+		this.#instance.selected = instancesList.includes( selected )
+			? selected
+			: this.#instance.joined != "none" && instancesList.includes( this.#instance.joined )
+				? this.#instance.joined
+				: instancesList[ 0 ] ?? "";
+
+		/// options( ) replaces the controller at the end of the folder: put it back before join
+		const controllers = this.#instance.controllers;
+		controllers.selected = controllers.selected.options( instancesList ).name( "instance" );
+		controllers.join.domElement.before( controllers.selected.domElement );
+		controllers.selected.updateDisplay( );
+	}
+
+	/**
+	 * @param {string|undefined} instanceUUID - joined instance, undefined when none
+	 */
+	setCurrentInstance ( instanceUUID ) {
+		this.#instance.joined = instanceUUID ?? "none";
+		this.#instance.controllers.joined.updateDisplay( );
+
+		if ( instanceUUID !== undefined ) {
+			this.#instance.selected = instanceUUID;
+			this.#instance.controllers.selected.updateDisplay( );
+		}
+	}
+
+	#handleConnection ( ) {
+		this.#networkCallbacks?.connect( this.#connection.url, this.#connection.port );
+	}
+
+	#handleDisconnection (  ) {
+		this.#networkCallbacks?.disconnect( );
 	}
 }

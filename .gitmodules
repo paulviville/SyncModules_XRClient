@@ -8,3 +8,7 @@
 	path = SyncModulesApp
 	url = git@github.com:paulviville/SyncModulesApp.git
 	branch = refactor
+[submodule "SyncModulesTUI"]
+	path = SyncModulesTUI
+	url = git@github.com:paulviville/SyncModulesTUI.git
+	branch = refactor
