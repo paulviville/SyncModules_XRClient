@@ -1,77 +1,59 @@
-import ClientManager from "./ClientManager.js";
-import ClientNetwork from "./ClientNetwork.js";
-import GUIController from "./GUIController.js";
-import ViewsRegistry from "./SyncModulesViews/index.js";
-import SceneController from "./SceneController.js";
-import CameraController from "./SyncModulesViews/Controllers/CameraController.js";
+import ClientSession from "./SyncModulesApp/ClientSession.js";
+import XRStage from "./SyncModulesApp/XRStage.js";
+import InputRouter from "./SyncModulesApp/InputRouter.js";
+import MouseInput from "./SyncModulesApp/MouseInput.js";
+import XRInput from "./SyncModulesApp/XRInput.js";
+import EditorApp from "./EditorApp.js";
 
-import GLTFImportController from "./SyncModulesViews/Controllers/GLTFImportController.js";
-import ImageImportController from "./SyncModulesViews/Controllers/ImageImportController.js";
-import ImageModule from "./SyncModules/ImageModule.js";
-// import { error } from "three/src/utils.js";
-import * as THREE from "./three/three.module.js";
-// import DisplayController from "./DisplayController.js";
+/**
+ * XR client: XR stage, controllers and mouse input, editor app.
+ * Server from the page URL ( ?url=ws://localhost&port=3000 ), the deployed one by default.
+ */
 
-import { VRButton } from './three/webxr/VRButton.js'
-import { XRControllerModelFactory } from './three/webxr/XRControllerModelFactory.js';
-// import { setupWebGLXRFallback } from './three/webxr/WebGLXRFallback.js';
+const params = new URLSearchParams( window.location.search );
 
-const params = new URLSearchParams(window.location.search);
-const windowId = params.get("id");
-
-
-
-
-
-
-
-
-
-
-
-
-const SCOPES = {
-	SYSTEM: "SYSTEM",
-	INSTANCE: "INSTANCE",
-	MODULE: "MODULE",
+/// controllers buttons: 0 select, 1 grip, 3 joystick, 4 a/x, 5 b/y
+const XR_BINDINGS = {
+	actions: {
+		select: { hand: "left", index: 0, event: "buttonUp" },
+		aim: { hand: "left", index: 0, event: "buttonHeld" },
+		spawn: { hand: "left", index: 1, event: "buttonDown" },
+		delete: { hand: "left", index: 4, event: "buttonDown" },
+		duplicate: { hand: "left", index: 5, event: "buttonDown" },
+		cycleMode: { hand: "right", index: 1, event: "buttonUp" },
+		cyclePrimitive: { hand: "right", index: 4, event: "buttonDown" },
+	},
+	axes: { color: "left" },
+	pointers: { right: 0 },
 };
 
+/// page, outside of XR
+const MOUSE_BINDINGS = {
+	click: "select",
+	keys: { n: "spawn", Delete: "delete", c: "duplicate", m: "cycleMode", p: "cyclePrimitive" },
+};
 
-const clientManager = new ClientManager( );
+const session = new ClientSession( );
+const stage = new XRStage( document.body, session );
+const input = new InputRouter( [
+	new XRInput( stage.renderer.xr, XR_BINDINGS ),
+	new MouseInput( stage.domElement, stage.camera, MOUSE_BINDINGS ),
+], stage );
 
-const sceneController = clientManager.sceneController;
-const cameraModule = clientManager.cameraModule;
+/// page camera, synced, removed when entering XR ( the avatar head replaces it )
+const cameraModule = session.addModule( "CameraModule", true, true );
+stage.setViewVisible( cameraModule, false );
+stage.controls.setModule( cameraModule );
 
-// const xr = sceneController.renderer.xr;
-// sceneController.onRender = ( time, frame ) => {
-// 	// console.log( time, frame );
-// 	if( xr.isPresenting ) {
-// 		const ref = xr.getReferenceSpace( );
-// 		const pose = frame.getViewerPose( ref );
-// 		// console.log( pose );
-// 		if ( pose ) {
-// 			const position = pose.transform.position;
-// 			const orientation = pose.transform.orientation;
-// 			// console.log( position, orientation );
-// 			const transform = {
-// 				translation: [ position.x, position.y, position.z ],
-// 				rotation: [ orientation.x, orientation.y, orientation.z, orientation.w ],
-// 			}
-// 			cameraModule.updateTransform( transform, true );
-// 		}
+const app = new EditorApp( { session, stage, input, cameraModule } );
+app.start( );
+stage.start( );
 
-// 	}
-// }
+/// Debug
+window.session = session;
+window.stage = stage;
+window.app = app;
 
-window.clientManager = clientManager;
-window.addEventListener("beforeunload", ( event ) => { clientManager.beforeUnload( event ) } );
+window.addEventListener( "beforeunload", ( ) => session.beforeUnload( ) );
 
-const controllerModelFactory = new XRControllerModelFactory();
-document.body.appendChild( VRButton.createButton( sceneController.renderer ) );
-
-
-
-// clientManager.connect(`ws://130.79.90.188`, "3000");
-/// server from the page URL ( ?url=ws://localhost&port=3000 ), the deployed one by default
-clientManager.connect( params.get( "url" ) ?? "wss://icos.univ-reims.fr", params.get( "port" ) ?? "443" );
-
+session.connect( params.get( "url" ) ?? "wss://icos.univ-reims.fr", params.get( "port" ) ?? "443" );
