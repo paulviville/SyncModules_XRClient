@@ -1,5 +1,5 @@
-import AvatarModule from "./SyncModules/AvatarModule.js";
-import MeshModule from "./SyncModules/MeshModule.js";
+import AvatarModule from "./SyncModules/objects/AvatarModule.js";
+import MeshModule from "./SyncModules/objects/MeshModule.js";
 import GLBImportController from "./SyncModulesViews/Controllers/GLBImportController.js";
 
 const { roles } = AvatarModule;
@@ -71,7 +71,7 @@ export default class AvatarController {
 	/**
 	 * Pose of a role for the current frame, sent by flush.
 	 * @param {string} role - head, left or right
-	 * @param {import( "./SyncModules/AvatarModule.js" ).Pose} transform
+	 * @param {import( "./SyncModules/objects/AvatarModule.js" ).Pose} transform
 	 */
 	setPose ( role, transform ) {
 		this.#pose[ role ] = {

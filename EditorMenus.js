@@ -1,5 +1,5 @@
 import * as THREE from './three/three.module.js';
-import PrimitiveModule from "./SyncModules/PrimitiveModule.js";
+import PrimitiveModule from "./SyncModules/objects/PrimitiveModule.js";
 import PrimitiveView from "./SyncModulesViews/PrimitiveView.js";
 import RadialMenu from "./RadialMenu/RadialMenu.js";
 

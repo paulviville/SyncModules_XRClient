@@ -12,7 +12,7 @@ const PICKABLE = [ "PrimitiveModule", "GLTFModule" ];
  * @typedef {import( "./SyncModulesApp/App.js" ).AppContext & {
  * 	stage: import( "./SyncModulesApp/XRStage.js" ).default,
  * 	input: import( "./SyncModulesApp/InputRouter.js" ).default,
- * 	cameraModule: import( "./SyncModules/CameraModule.js" ).default,
+ * 	cameraModule: import( "./SyncModules/legacy/CameraModule.js" ).default,
  * }} EditorContext
  */
 
@@ -244,7 +244,7 @@ export default class EditorApp extends App {
 		this.#selectedPrimitive( )?.updatePrimitive( type, true );
 	}
 
-	/** @returns {import( "./SyncModules/PrimitiveModule.js" ).default|undefined} */
+	/** @returns {import( "./SyncModules/objects/PrimitiveModule.js" ).default|undefined} */
 	#selectedPrimitive ( ) {
 		const module = this.#tools.module;
 		return module?.type == "PrimitiveModule" ? module : undefined;

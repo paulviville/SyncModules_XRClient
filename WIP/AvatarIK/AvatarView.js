@@ -1,4 +1,4 @@
-import AvatarModule from "../SyncModules/AvatarModule.js";
+import AvatarModule from "../SyncModules/objects/AvatarModule.js";
 import AvatarIK from "./AvatarIK.js";
 import ObjectView from "./ObjectView.js";
 import ViewTypes from "./ViewTypes.js";
